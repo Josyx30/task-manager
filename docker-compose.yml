@@ -1,0 +1,53 @@
+version: '3.9'
+
+services:
+  nginx:
+    image: nginx:alpine
+    ports:
+      - "8080:80" # Ahora entramos por el puerto 80 estándar gracias a Nginx
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - api
+    networks:
+      - red-completa
+
+  api:
+    build: ./api
+    depends_on:
+      db:
+        condition: service_healthy
+      cache:
+        condition: service_started
+    networks:
+      - red-completa
+    restart: unless-stopped
+
+  db:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_USER: usuario_prueba
+      POSTGRES_PASSWORD: password_prueba
+      POSTGRES_DB: base_prueba
+    volumes:
+      - datos-db:/var/lib/postgresql/data
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql
+    networks:
+      - red-completa
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U usuario_prueba -d base_prueba"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  cache:
+    image: redis:alpine
+    networks:
+      - red-completa
+
+networks:
+  red-completa:
+    driver: bridge
+
+volumes:
+  datos-db:
